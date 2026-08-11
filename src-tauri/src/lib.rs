@@ -16,6 +16,11 @@ fn raise_app_window(app: tauri::AppHandle, label: String) -> Result<(), String> 
     Ok(())
 }
 
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -24,7 +29,7 @@ pub fn run() {
                 .add_migrations(db::DATABASE_URL, db::migrations())
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![raise_app_window])
+        .invoke_handler(tauri::generate_handler![raise_app_window, quit_app])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);

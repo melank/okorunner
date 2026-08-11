@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-quit-app"
+description = "Allows quitting the application from the tray popover."
+commands.allow = ["quit_app"]

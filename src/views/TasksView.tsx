@@ -236,12 +236,11 @@ export function TasksView() {
                     disabled={isBusy}
                     onClick={() => {
                       void runAction(async () => {
-                        const mode = await deleteTask(task.id)
+                        await deleteTask(task.id)
                         setConfirmingDelete(null)
                         if (editingId === task.id) {
                           setEditingId(null)
                         }
-                        setMessage(deletionConfirmCopy(mode, task.title).successMessage)
                       })
                     }}
                   >

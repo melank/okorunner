@@ -33,10 +33,9 @@ test('should define the required application metadata and connect Vite to Tauri'
   assert.equal(config.productName, 'やる気起こrunner')
   assert.equal(config.identifier, 'com.melank.okorunner')
   assert.equal(config.app.windows[0].label, 'main')
-  assert.equal(config.app.windows[0].width, 360)
-  assert.equal(config.app.windows[0].height, 300)
-  assert.notEqual(config.app.windows[0].decorations, false)
   assert.equal(config.app.windows[0].visible, false)
+  assert.equal(config.app.windows[0].skipTaskbar, true)
+  assert.equal(config.app.windows[0].decorations, false)
   assert.equal(config.app.windows[1].label, 'manage')
   assert.equal(config.app.windows[1].resizable, true)
   assert.equal(config.build.beforeDevCommand, 'npm run dev')
@@ -56,21 +55,23 @@ test('should define the required application metadata and connect Vite to Tauri'
   )
 })
 
-test('should render popover and manage UIs from the React entry point', async () => {
-  const [popoverSource, manageSource, mainSource] = await Promise.all([
-    readProjectFile('src/PopoverApp.tsx'),
+test('should host tray suggestions outside the React manage UI', async () => {
+  const [trayMenuSource, manageSource, mainSource] = await Promise.all([
+    readProjectFile('src/trayMenu.ts'),
     readProjectFile('src/ManageApp.tsx'),
     readProjectFile('src/main.tsx'),
   ])
 
-  assert.match(popoverSource, /SuggestionView/)
-  assert.doesNotMatch(popoverSource, /app__close/)
-  assert.doesNotMatch(popoverSource, /openManageWindow/)
+  assert.match(trayMenuSource, /createTrayMenu|prepareTrayMenu/)
+  assert.match(trayMenuSource, /suggestNextTask/)
+  assert.match(trayMenuSource, /completeSuggestion/)
+  assert.match(trayMenuSource, /設定を開く/)
+  assert.match(trayMenuSource, /終了/)
   assert.match(manageSource, /TasksView/)
   assert.match(manageSource, /StatsView/)
   assert.match(manageSource, /SettingsView/)
   assert.match(mainSource, /initializeAppShell\(\)/)
-  assert.match(mainSource, /PopoverApp/)
+  assert.doesNotMatch(mainSource, /PopoverApp/)
   assert.match(mainSource, /ManageApp/)
   assert.match(mainSource, /MAIN_WINDOW_LABEL/)
   assert.match(mainSource, /createRoot\(rootElement\)\.render/)
@@ -142,28 +143,41 @@ test('should initialize tray and window shell outside React', async () => {
   assert.doesNotMatch(mainSource, /hideMainWindowOnClose/)
 })
 
-test('should toggle application windows only on tray mouse up', async () => {
-  const [traySource, windowSource, trayWindowLogicSource] = await Promise.all([
+test('should show suggestions from the native tray menu', async () => {
+  const [traySource, trayMenuSource, windowSource] = await Promise.all([
     readProjectFile('src/tray.ts'),
+    readProjectFile('src/trayMenu.ts'),
     readProjectFile('src/windowBehavior.ts'),
-    readProjectFile('src/trayWindowLogic.ts'),
   ])
 
   assert.match(traySource, /TRAY_ID = 'okorunner-main-tray'/)
   assert.match(traySource, /removeById\(TRAY_ID\)/)
-  assert.match(traySource, /buttonState === 'Up'/)
-  assert.match(traySource, /showMenuOnLeftClick: false/)
-  assert.match(traySource, /createTrayMenu/)
+  assert.match(traySource, /showMenuOnLeftClick: true/)
+  assert.match(traySource, /refreshTrayMenu/)
   assert.match(traySource, /loadTrayIcon/)
-  assert.match(traySource, /toggleTrayWindows/)
-  assert.match(windowSource, /activatePopoverWindow/)
+  assert.doesNotMatch(traySource, /toggleTrayWindows/)
+  assert.match(trayMenuSource, /prepareTrayMenu/)
+  assert.match(trayMenuSource, /NativeIcon/)
+  assert.match(trayMenuSource, /出なかった/)
+  assert.match(trayMenuSource, /出た/)
+  assert.match(trayMenuSource, /別の提案/)
+  assert.match(trayMenuSource, /reopen: true/)
+  assert.match(trayMenuSource, /popupMenuAtTray|menu\.popup/)
+  assert.match(trayMenuSource, /rememberTrayMenuAnchor|lastTrayRect/)
+  assert.match(
+    trayMenuSource,
+    /id: 'suggestion-line',\n\s*\/\/ Keep enabled[\s\S]*?icon: await loadTimeBandIcon/,
+  )
+  assert.doesNotMatch(trayMenuSource, /StopProgress/)
+  assert.match(trayMenuSource, /StatusAvailable/)
+  assert.match(trayMenuSource, /StatusUnavailable/)
+  assert.match(traySource, /rememberTrayMenuAnchor|rememberTrayRect/)
   assert.match(windowSource, /raise_app_window/)
-  assert.match(windowSource, /toggleTrayWindows/)
-  assert.match(windowSource, /hideManageWindow/)
+  assert.match(windowSource, /quit_app/)
   assert.match(windowSource, /openManageWindow/)
   assert.match(windowSource, /hideWindowOnClose/)
-  assert.match(windowSource, /await window\.hide\(\)/)
-  assert.match(trayWindowLogicSource, /decideTrayWindowAction/)
+  assert.doesNotMatch(windowSource, /activatePopoverWindow/)
+  assert.doesNotMatch(windowSource, /toggleTrayWindows/)
 })
 
 test('should register only the required Rust Tauri plugins', async () => {
@@ -181,6 +195,8 @@ test('should register only the required Rust Tauri plugins', async () => {
   assert.match(rustSource, /configure_popover_for_active_space/)
   assert.match(macosWindowSource, /MoveToActiveSpace/)
   assert.match(macosWindowSource, /makeKeyAndOrderFront/)
+  assert.doesNotMatch(macosWindowSource, /install_inert_menu_item_styler/)
   assert.match(rustSource, /raise_app_window/)
+  assert.match(rustSource, /quit_app/)
   assert.equal((rustSource.match(/\.plugin\(/g) ?? []).length, 1)
 })
