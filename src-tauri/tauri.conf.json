@@ -14,10 +14,11 @@
       {
         "label": "main",
         "title": "やる気起こrunner",
-        "width": 360,
-        "height": 300,
+        "width": 1,
+        "height": 1,
         "resizable": false,
         "visible": false,
+        "decorations": false,
         "skipTaskbar": true
       },
       {

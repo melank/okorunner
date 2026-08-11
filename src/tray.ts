@@ -1,17 +1,19 @@
 import { TrayIcon, type TrayIconEvent } from '@tauri-apps/api/tray'
-import { createTrayMenu } from './trayMenu'
 import { loadTrayIcon } from './trayIcon'
-import { toggleTrayWindows, type TrayRect } from './windowBehavior'
+import {
+  bindTrayMenuHost,
+  rememberTrayMenuAnchor,
+  refreshTrayMenu,
+} from './trayMenu'
 import { assertTauriRuntime } from './tauriRuntime'
 
 export const TRAY_ID = 'okorunner-main-tray'
 
 let trayInstance: TrayIcon | null = null
-let cachedTrayRect: TrayRect | undefined
 
 function rememberTrayRect(event: TrayIconEvent): void {
   if ('rect' in event) {
-    cachedTrayRect = event.rect
+    rememberTrayMenuAnchor(event.rect)
   }
 }
 
@@ -27,6 +29,7 @@ async function removeExistingTray(): Promise<void> {
   }
 
   trayInstance = null
+  bindTrayMenuHost(null)
 }
 
 export async function registerTrayIcon(): Promise<() => Promise<void>> {
@@ -38,31 +41,33 @@ export async function registerTrayIcon(): Promise<() => Promise<void>> {
 
   await removeExistingTray()
 
-  const menu = await createTrayMenu(() => cachedTrayRect)
-
   trayInstance = await TrayIcon.new({
     id: TRAY_ID,
     icon: await loadTrayIcon(),
     tooltip: 'やる気起こrunner',
-    menu,
-    showMenuOnLeftClick: false,
-    action: (event) => {
+    showMenuOnLeftClick: true,
+    action: (event: TrayIconEvent) => {
       rememberTrayRect(event)
 
       if (
         event.type === 'Click' &&
-        event.button === 'Left' &&
-        event.buttonState === 'Up'
+        event.buttonState === 'Down' &&
+        trayInstance !== null
       ) {
-        void toggleTrayWindows(cachedTrayRect)
+        void refreshTrayMenu(trayInstance).catch((error: unknown) => {
+          console.error('トレイメニューの更新に失敗しました', error)
+        })
       }
     },
   })
 
+  bindTrayMenuHost(trayInstance)
+  await refreshTrayMenu(trayInstance)
+
   return async () => {
     await trayInstance?.close()
     trayInstance = null
-    cachedTrayRect = undefined
+    bindTrayMenuHost(null)
 
     try {
       await TrayIcon.removeById(TRAY_ID)
