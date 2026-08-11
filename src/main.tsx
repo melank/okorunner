@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client'
 import { MAIN_WINDOW_LABEL } from './appTabs'
 import { initializeAppShell } from './appShell'
 import { ManageApp } from './ManageApp'
-import { PopoverApp } from './PopoverApp'
 import './styles.css'
 
 function Root() {
@@ -15,7 +14,8 @@ function Root() {
   }, [])
 
   if (windowLabel === MAIN_WINDOW_LABEL) {
-    return <PopoverApp />
+    // Hidden host window for tray registration. Suggestions live in the tray menu.
+    return null
   }
 
   return <ManageApp />

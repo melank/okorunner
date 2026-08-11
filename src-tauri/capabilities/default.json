@@ -21,6 +21,7 @@
     "core:app:allow-default-window-icon",
     "sql:default",
     "sql:allow-execute",
-    "allow-raise-popover-window"
+    "allow-raise-popover-window",
+    "allow-quit-app"
   ]
 }

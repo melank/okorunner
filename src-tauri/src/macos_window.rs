@@ -1,9 +1,9 @@
-#[cfg(target_os = "macos")]
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSWindow, NSWindowCollectionBehavior};
+
 pub fn configure_popover_for_active_space(
     window: &tauri::WebviewWindow,
 ) -> Result<(), tauri::Error> {
-    use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
-
     let ns_window_ptr = window.ns_window()?;
     if ns_window_ptr.is_null() {
         return Ok(());
@@ -20,11 +20,7 @@ pub fn configure_popover_for_active_space(
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
 pub fn raise_window(window: &tauri::WebviewWindow) -> Result<(), tauri::Error> {
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSApplication, NSWindow};
-
     if let Some(mtm) = MainThreadMarker::new() {
         let app = NSApplication::sharedApplication(mtm);
         app.activate();
