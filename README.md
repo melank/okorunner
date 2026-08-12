@@ -11,6 +11,18 @@
 - 「やる気が出た Done」も記録して学習に反映
 - やる気が出ないときは、とりあえずこのアプリを開く
 
+## はじめに（ソースからビルド）
+
+```bash
+git clone https://github.com/melank/okorunner.git
+cd okorunner
+./scripts/build-and-install.sh
+```
+
+`/Applications/やる気起こrunner.app` が入ります。初回起動で macOS にブロックされた場合は、Finder でアプリを Control-クリック →「開く」を選んでください。
+
+前提条件・手動ビルド・トラブルシューティングは [docs/build-from-source.md](docs/build-from-source.md) を参照してください。
+
 ## 技術スタック
 
 - **Tauri 2**（Rust + TypeScript / React）— macOS メニューバー常駐アプリ
@@ -19,17 +31,18 @@
 
 ## ドキュメント
 
+- [ソースからビルド](docs/build-from-source.md) — 前提・インストール・トラブルシューティング
 - [提案ロジック](docs/suggestion-logic.md) — 時間帯・スコア・ε-greedy の仕様
 
 ## 開発
 
-前提: Node.js / npm、[rustup](https://rustup.rs/) の stable toolchain（`rustc` / `cargo`）。
+前提: macOS、Xcode Command Line Tools、Node.js / npm、[rustup](https://rustup.rs/) の stable toolchain（`rustc` / `cargo`）。
 
 ```bash
 npm install
 npm run build          # フロントエンドビルド
 cargo check --manifest-path src-tauri/Cargo.toml
-npm run tauri dev      # macOS で開発起動
+npm run tauri dev      # 開発起動
 ```
 
 初回の `cargo` / `tauri` 実行時に `src-tauri/gen/` が生成される（ビルド成果物のため Git 管理外）。
