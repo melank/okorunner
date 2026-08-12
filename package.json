@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "node --experimental-strip-types --test tests/scaffold.test.mjs tests/suggestLogic.test.mjs tests/tauriRuntime.test.mjs tests/viewState.test.mjs tests/taskOrder.test.mjs tests/taskDeletion.test.mjs tests/settings.test.mjs tests/stats.test.mjs tests/scrollFade.test.mjs tests/trayMenuLayout.test.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "install:app": "./scripts/build-and-install.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.1",

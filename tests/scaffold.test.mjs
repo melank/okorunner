@@ -99,15 +99,24 @@ test('should define the SQLite schema and initial task seed', async () => {
 })
 
 test('should link documentation from README', async () => {
-  const [readme, doc] = await Promise.all([
+  const [readme, doc, buildDoc, installScript] = await Promise.all([
     readProjectFile('README.md'),
     readProjectFile('docs/suggestion-logic.md'),
+    readProjectFile('docs/build-from-source.md'),
+    readProjectFile('scripts/build-and-install.sh'),
   ])
+  const tauriConfig = JSON.parse(await readProjectFile('src-tauri/tauri.conf.json'))
 
   assert.match(readme, /docs\/suggestion-logic\.md/)
+  assert.match(readme, /docs\/build-from-source\.md/)
+  assert.match(readme, /scripts\/build-and-install\.sh/)
   assert.doesNotMatch(readme, /docs\/ROADMAP\.md/)
   assert.match(doc, /ε-greedy/)
   assert.match(doc, /EPSILON/)
+  assert.match(buildDoc, /npx tauri build --bundles app/)
+  assert.match(installScript, /npx tauri build --bundles app/)
+  assert.match(installScript, /\/Applications\/\$\{APP_NAME\}\.app/)
+  assert.deepEqual(tauriConfig.bundle.targets, ['app'])
 })
 
 test('should record Done completion in suggestions', async () => {
