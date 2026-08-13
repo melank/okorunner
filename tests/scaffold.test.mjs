@@ -30,7 +30,7 @@ test('should define the required application metadata and connect Vite to Tauri'
       .sort(),
     ['@tauri-apps/api', '@tauri-apps/plugin-sql'].sort(),
   )
-  assert.equal(config.productName, 'やる気起こrunner')
+  assert.equal(config.productName, 'okorunner')
   assert.equal(config.identifier, 'com.melank.okorunner')
   assert.equal(config.app.windows[0].label, 'main')
   assert.equal(config.app.windows[0].visible, false)
@@ -72,7 +72,7 @@ test('should host tray suggestions outside the React manage UI', async () => {
   assert.match(manageSource, /SettingsView/)
   assert.match(mainSource, /initializeAppShell\(\)/)
   assert.doesNotMatch(mainSource, /PopoverApp/)
-  assert.match(mainSource, /ManageApp/)
+  assert.match(mainSource, /ManageApp|ManageHost/)
   assert.match(mainSource, /MAIN_WINDOW_LABEL/)
   assert.match(mainSource, /createRoot\(rootElement\)\.render/)
 })
@@ -116,6 +116,8 @@ test('should link documentation from README', async () => {
   assert.match(buildDoc, /npx tauri build --bundles app/)
   assert.match(installScript, /npx tauri build --bundles app/)
   assert.match(installScript, /\/Applications\/\$\{APP_NAME\}\.app/)
+  assert.match(installScript, /app_mtime/)
+  assert.match(installScript, /CARGO_TARGET_DIR/)
   assert.deepEqual(tauriConfig.bundle.targets, ['app'])
 })
 
@@ -160,23 +162,30 @@ test('should show suggestions from the native tray menu', async () => {
   ])
 
   assert.match(traySource, /TRAY_ID = 'okorunner-main-tray'/)
+  assert.match(traySource, /TRAY_HOVER_EVENT/)
+  assert.match(traySource, /getById\(TRAY_ID\)/)
   assert.match(traySource, /removeById\(TRAY_ID\)/)
   assert.match(traySource, /showMenuOnLeftClick: true/)
   assert.match(traySource, /refreshTrayMenu/)
   assert.match(traySource, /loadTrayIcon/)
+  assert.doesNotMatch(traySource, /openTrayMenuAtPointer/)
   assert.doesNotMatch(traySource, /toggleTrayWindows/)
   assert.match(trayMenuSource, /prepareTrayMenu/)
+  assert.match(trayMenuSource, /show_tray_menu/)
   assert.match(trayMenuSource, /NativeIcon/)
   assert.match(trayMenuSource, /出なかった/)
   assert.match(trayMenuSource, /出た/)
   assert.match(trayMenuSource, /別の提案/)
   assert.match(trayMenuSource, /reopen: true/)
-  assert.match(trayMenuSource, /popupMenuAtTray|menu\.popup/)
+  assert.match(trayMenuSource, /popupMenuAtTray|show_tray_menu/)
   assert.match(trayMenuSource, /rememberTrayMenuAnchor|lastTrayRect/)
-  assert.match(
-    trayMenuSource,
-    /id: 'suggestion-line',\n\s*\/\/ Keep enabled[\s\S]*?icon: await loadTimeBandIcon/,
-  )
+  assert.doesNotMatch(trayMenuSource, /outerPosition/)
+  assert.doesNotMatch(trayMenuSource, /openTrayMenuAtPointer/)
+  assert.match(traySource, /deferSuggestionLoad/)
+  assert.match(trayMenuSource, /deferSuggestionLoad/)
+  assert.match(trayMenuSource, /loadTimeBandIcon/)
+  assert.match(trayMenuSource, /id: 'suggestion-line'/)
+  assert.match(trayMenuSource, /Keep enabled/)
   assert.doesNotMatch(trayMenuSource, /StopProgress/)
   assert.match(trayMenuSource, /StatusAvailable/)
   assert.match(trayMenuSource, /StatusUnavailable/)
@@ -190,22 +199,39 @@ test('should show suggestions from the native tray menu', async () => {
 })
 
 test('should register only the required Rust Tauri plugins', async () => {
-  const [cargoManifest, rustSource, macosWindowSource] = await Promise.all([
-    readProjectFile('src-tauri/Cargo.toml'),
-    readProjectFile('src-tauri/src/lib.rs'),
-    readProjectFile('src-tauri/src/macos_window.rs'),
-  ])
+  const [cargoManifest, rustSource, macosWindowSource, infoPlist, tauriConfig, capabilities] =
+    await Promise.all([
+      readProjectFile('src-tauri/Cargo.toml'),
+      readProjectFile('src-tauri/src/lib.rs'),
+      readProjectFile('src-tauri/src/macos_window.rs'),
+      readProjectFile('src-tauri/Info.plist'),
+      readProjectFile('src-tauri/tauri.conf.json'),
+      readProjectFile('src-tauri/capabilities/default.json'),
+    ])
+  const config = JSON.parse(tauriConfig)
+  const capabilitiesConfig = JSON.parse(capabilities)
 
   assert.match(cargoManifest, /^tauri = \{ version = "2", features = \["tray-icon", "image-png"\] \}$/m)
   assert.match(cargoManifest, /^tauri-plugin-sql = \{ version = "2", features = \["sqlite"\] \}$/m)
   assert.match(rustSource, /tauri_plugin_sql::Builder::default\(\)/)
   assert.match(rustSource, /\.add_migrations\(db::DATABASE_URL, db::migrations\(\)\)/)
   assert.match(rustSource, /ActivationPolicy::Accessory/)
+  assert.match(rustSource, /TrayIconBuilder::with_id/)
+  assert.match(rustSource, /okorunner-main-tray/)
+  assert.match(rustSource, /okorunner-tray-hover/)
+  assert.match(rustSource, /show_menu_on_left_click\(true\)/)
+  assert.match(rustSource, /Menu::with_items/)
+  assert.match(rustSource, /show_tray_menu/)
   assert.match(rustSource, /configure_popover_for_active_space/)
   assert.match(macosWindowSource, /MoveToActiveSpace/)
   assert.match(macosWindowSource, /makeKeyAndOrderFront/)
+  assert.match(macosWindowSource, /activate_app/)
   assert.doesNotMatch(macosWindowSource, /install_inert_menu_item_styler/)
   assert.match(rustSource, /raise_app_window/)
   assert.match(rustSource, /quit_app/)
+  assert.match(infoPlist, /LSUIElement/)
+  assert.ok(Array.isArray(config.bundle.icon))
+  assert.ok(config.bundle.icon.includes('icons/icon.icns'))
+  assert.ok(capabilitiesConfig.permissions.includes('allow-show-tray-menu'))
   assert.equal((rustSource.match(/\.plugin\(/g) ?? []).length, 1)
 })

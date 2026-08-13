@@ -21,10 +21,7 @@ pub fn configure_popover_for_active_space(
 }
 
 pub fn raise_window(window: &tauri::WebviewWindow) -> Result<(), tauri::Error> {
-    if let Some(mtm) = MainThreadMarker::new() {
-        let app = NSApplication::sharedApplication(mtm);
-        app.activate();
-    }
+    activate_app();
 
     let ns_window_ptr = window.ns_window()?;
     if ns_window_ptr.is_null() {
@@ -37,4 +34,12 @@ pub fn raise_window(window: &tauri::WebviewWindow) -> Result<(), tauri::Error> {
     }
 
     Ok(())
+}
+
+/// Accessory (menu-bar) apps need activation before a context menu can appear.
+pub fn activate_app() {
+    if let Some(mtm) = MainThreadMarker::new() {
+        let app = NSApplication::sharedApplication(mtm);
+        app.activate();
+    }
 }

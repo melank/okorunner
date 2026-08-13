@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "やる気起こrunner",
+  "productName": "okorunner",
   "version": "0.1.0",
   "identifier": "com.melank.okorunner",
   "build": {
@@ -44,7 +44,14 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"]
+    "targets": ["app"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ]
   },
   "plugins": {
     "sql": {

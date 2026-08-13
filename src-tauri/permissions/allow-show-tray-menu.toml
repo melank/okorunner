@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-show-tray-menu"
+description = "Allows reopening the tray status-item menu after a menu action."
+commands.allow = ["show_tray_menu"]

@@ -19,7 +19,7 @@ cd okorunner
 ./scripts/build-and-install.sh
 ```
 
-`/Applications/やる気起こrunner.app` が入ります。初回起動で macOS にブロックされた場合は、Finder でアプリを Control-クリック →「開く」を選んでください。
+`/Applications/okorunner.app` が入ります。初回起動で macOS にブロックされた場合は、Finder でアプリを Control-クリック →「開く」を選んでください。
 
 前提条件・手動ビルド・トラブルシューティングは [docs/build-from-source.md](docs/build-from-source.md) を参照してください。
 

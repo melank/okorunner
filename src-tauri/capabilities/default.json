@@ -22,6 +22,7 @@
     "sql:default",
     "sql:allow-execute",
     "allow-raise-popover-window",
-    "allow-quit-app"
+    "allow-quit-app",
+    "allow-show-tray-menu"
   ]
 }
