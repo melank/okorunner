@@ -28,7 +28,7 @@ test('should define the required application metadata and connect Vite to Tauri'
     Object.keys(packageManifest.dependencies)
       .filter((name) => name.startsWith('@tauri-apps/'))
       .sort(),
-    ['@tauri-apps/api', '@tauri-apps/plugin-sql'].sort(),
+    ['@tauri-apps/api', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-sql'].sort(),
   )
   assert.equal(config.productName, 'okorunner')
   assert.equal(config.identifier, 'com.melank.okorunner')
@@ -110,6 +110,8 @@ test('should link documentation from README', async () => {
   assert.match(readme, /docs\/suggestion-logic\.md/)
   assert.match(readme, /docs\/build-from-source\.md/)
   assert.match(readme, /scripts\/build-and-install\.sh/)
+  assert.match(readme, /Application Support\/com\.melank\.okorunner\/okorunner\.db/)
+  assert.match(readme, /コピーして切替/)
   assert.doesNotMatch(readme, /docs\/ROADMAP\.md/)
   assert.match(doc, /ε-greedy/)
   assert.match(doc, /EPSILON/)
@@ -119,6 +121,31 @@ test('should link documentation from README', async () => {
   assert.match(installScript, /app_mtime/)
   assert.match(installScript, /CARGO_TARGET_DIR/)
   assert.deepEqual(tauriConfig.bundle.targets, ['app'])
+  assert.deepEqual(tauriConfig.plugins.sql.preload, [])
+})
+
+test('should manage SQLite location from the settings tab', async () => {
+  const [settingsSource, locationSource, sectionSource, rustSource, capabilities] = await Promise.all([
+    readProjectFile('src/views/SettingsView.tsx'),
+    readProjectFile('src/databaseLocation.ts'),
+    readProjectFile('src/views/DatabaseLocationSection.tsx'),
+    readProjectFile('src-tauri/src/lib.rs'),
+    readProjectFile('src-tauri/capabilities/default.json'),
+  ])
+  const capabilitiesConfig = JSON.parse(capabilities)
+
+  assert.match(settingsSource, /DatabaseLocationSection/)
+  assert.match(locationSource, /get_database_location/)
+  assert.match(locationSource, /set_database_path_copy/)
+  assert.match(locationSource, /set_database_path_open/)
+  assert.match(locationSource, /reset_database_location/)
+  assert.match(sectionSource, /コピーして切替/)
+  assert.match(sectionSource, /既存を開く/)
+  assert.match(sectionSource, /標準に戻す/)
+  assert.match(rustSource, /apply_database_location/)
+  assert.match(rustSource, /tauri_plugin_dialog::init/)
+  assert.ok(capabilitiesConfig.permissions.includes('allow-database-location'))
+  assert.ok(capabilitiesConfig.permissions.includes('dialog:default'))
 })
 
 test('should record Done completion in suggestions', async () => {
@@ -213,6 +240,7 @@ test('should register only the required Rust Tauri plugins', async () => {
 
   assert.match(cargoManifest, /^tauri = \{ version = "2", features = \["tray-icon", "image-png"\] \}$/m)
   assert.match(cargoManifest, /^tauri-plugin-sql = \{ version = "2", features = \["sqlite"\] \}$/m)
+  assert.match(rustSource, /tauri_plugin_dialog::init/)
   assert.match(rustSource, /tauri_plugin_sql::Builder::default\(\)/)
   assert.match(rustSource, /\.add_migrations\(db::DATABASE_URL, db::migrations\(\)\)/)
   assert.match(rustSource, /ActivationPolicy::Accessory/)
@@ -233,5 +261,5 @@ test('should register only the required Rust Tauri plugins', async () => {
   assert.ok(Array.isArray(config.bundle.icon))
   assert.ok(config.bundle.icon.includes('icons/icon.icns'))
   assert.ok(capabilitiesConfig.permissions.includes('allow-show-tray-menu'))
-  assert.equal((rustSource.match(/\.plugin\(/g) ?? []).length, 1)
+  assert.equal((rustSource.match(/\.plugin\(/g) ?? []).length, 2)
 })

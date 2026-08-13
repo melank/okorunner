@@ -1,3 +1,4 @@
+mod app_config;
 mod db;
 
 #[cfg(target_os = "macos")]
@@ -49,6 +50,26 @@ fn show_tray_menu(app: tauri::AppHandle) -> Result<(), String> {
     .map_err(|error| error.to_string())?;
 
     Ok(())
+}
+
+#[tauri::command]
+fn get_database_location(app: tauri::AppHandle) -> Result<app_config::DatabaseLocationInfo, String> {
+    app_config::database_location_info(&app)
+}
+
+#[tauri::command]
+fn set_database_path_copy(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    app_config::set_database_path_copy(&app, path)
+}
+
+#[tauri::command]
+fn set_database_path_open(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    app_config::set_database_path_open(&app, path)
+}
+
+#[tauri::command]
+fn reset_database_location(app: tauri::AppHandle) -> Result<(), String> {
+    app_config::reset_database_location(&app)
 }
 
 fn open_manage_window(app: &tauri::AppHandle) {
@@ -113,6 +134,7 @@ fn register_tray_icon(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations(db::DATABASE_URL, db::migrations())
@@ -121,9 +143,16 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             raise_app_window,
             quit_app,
-            show_tray_menu
+            show_tray_menu,
+            get_database_location,
+            set_database_path_copy,
+            set_database_path_open,
+            reset_database_location
         ])
         .setup(|app| {
+            // Apply custom DB symlink before any webview loads SQLite.
+            app_config::apply_database_location(app.handle())?;
+
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
