@@ -7,7 +7,6 @@ import {
   isTaskPaused,
   isTaskSuggested,
   listVisibleTasks,
-  moveTask,
   previewTaskDeletion,
   setTaskPaused,
   updateTaskTitle,
@@ -25,17 +24,18 @@ export function TasksView() {
   const [newTitle, setNewTitle] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [listError, setListError] = useState<string | null>(null)
+  const [addError, setAddError] = useState<string | null>(null)
+  const [titleError, setTitleError] = useState<{ taskId: number; message: string } | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState<ConfirmingDelete | null>(null)
 
   const reload = useCallback(async () => {
-    setError(null)
+    setListError(null)
     try {
       setTasks(await listVisibleTasks())
     } catch (loadError: unknown) {
-      setError(formatTauriError(loadError))
+      setListError(formatTauriError(loadError))
     }
   }, [])
 
@@ -45,13 +45,13 @@ export function TasksView() {
 
   const runAction = useCallback(async (action: () => Promise<void>) => {
     setIsBusy(true)
-    setError(null)
-    setMessage(null)
+    setListError(null)
+    setAddError(null)
     try {
       await action()
       await reload()
     } catch (actionError: unknown) {
-      setError(formatTauriError(actionError))
+      setListError(formatTauriError(actionError))
     } finally {
       setIsBusy(false)
     }
@@ -62,6 +62,7 @@ export function TasksView() {
     if (trimmed.length === 0 || trimmed === task.title) {
       setEditingId(null)
       setEditingTitle('')
+      setTitleError(null)
       return
     }
 
@@ -72,10 +73,10 @@ export function TasksView() {
     )
 
     try {
-      setError(null)
+      setTitleError(null)
       await updateTaskTitle(task.id, trimmed)
     } catch (actionError: unknown) {
-      setError(formatTauriError(actionError))
+      setTitleError({ taskId: task.id, message: formatTauriError(actionError) })
       await reload()
     }
   }, [editingTitle, reload])
@@ -83,6 +84,7 @@ export function TasksView() {
   const cancelEditing = useCallback(() => {
     setEditingId(null)
     setEditingTitle('')
+    setTitleError(null)
   }, [])
 
   return (
@@ -95,11 +97,10 @@ export function TasksView() {
           </p>
         </div>
 
-        {error !== null && <p className="form-error">{error}</p>}
-        {message !== null && <p className="form-success">{message}</p>}
+        {listError !== null && <p className="form-error">{listError}</p>}
 
         <ul className="task-list">
-        {tasks.map((task, index) => (
+        {tasks.map((task) => (
           <li key={task.id} className="task-item">
             <div className="task-item__header">
               <div className="task-item__title-field">
@@ -115,7 +116,10 @@ export function TasksView() {
                     disabled={isBusy}
                     aria-label="タスク名"
                     autoFocus
-                    onChange={(event) => setEditingTitle(event.target.value)}
+                    onChange={(event) => {
+                      setEditingTitle(event.target.value)
+                      setTitleError(null)
+                    }}
                     onFocus={(event) => event.target.select()}
                     onBlur={() => {
                       void saveTitle(task)
@@ -145,62 +149,46 @@ export function TasksView() {
                     onClick={() => {
                       setEditingId(task.id)
                       setEditingTitle(task.title)
+                      setTitleError(null)
                     }}
                   >
                     {task.title}
                   </button>
                 )}
               </div>
-              <label className="task-item__toggle">
-                <input
-                  type="checkbox"
-                  checked={isTaskPaused(task)}
+              <div className="task-item__meta">
+                <label className="task-item__toggle">
+                  <input
+                    type="checkbox"
+                    checked={isTaskPaused(task)}
+                    disabled={isBusy}
+                    onChange={() => void runAction(async () => {
+                      await setTaskPaused(task.id, !isTaskPaused(task))
+                    })}
+                  />
+                  しばらくは出さない
+                </label>
+                <button
+                  className="task-item__delete"
+                  type="button"
                   disabled={isBusy}
-                  onChange={() => void runAction(async () => {
-                    await setTaskPaused(task.id, !isTaskPaused(task))
-                  })}
-                />
-                しばらくは出さない
-              </label>
-            </div>
-            <div className="task-item__footer">
-              <div className="task-item__actions">
-                <button
-                  className="btn btn--ghost"
-                  type="button"
-                  disabled={isBusy || index === 0}
-                  onClick={() => void runAction(async () => moveTask(task.id, 'up'))}
-                  aria-label="上へ移動"
+                  onClick={() => {
+                    void previewTaskDeletion(task.id)
+                      .then((mode) => {
+                        setConfirmingDelete({ taskId: task.id, mode })
+                      })
+                      .catch((loadError: unknown) => {
+                        setListError(formatTauriError(loadError))
+                      })
+                  }}
                 >
-                  ↑
-                </button>
-                <button
-                  className="btn btn--ghost"
-                  type="button"
-                  disabled={isBusy || index === tasks.length - 1}
-                  onClick={() => void runAction(async () => moveTask(task.id, 'down'))}
-                  aria-label="下へ移動"
-                >
-                  ↓
+                  削除
                 </button>
               </div>
-              <button
-                className="task-item__delete"
-                type="button"
-                disabled={isBusy}
-                onClick={() => {
-                  void previewTaskDeletion(task.id)
-                    .then((mode) => {
-                      setConfirmingDelete({ taskId: task.id, mode })
-                    })
-                    .catch((loadError: unknown) => {
-                      setError(formatTauriError(loadError))
-                    })
-                }}
-              >
-                削除
-              </button>
             </div>
+            {titleError?.taskId === task.id && (
+              <p className="form-error task-item__error">{titleError.message}</p>
+            )}
             {confirmingDelete?.taskId === task.id && (() => {
               const copy = deletionConfirmCopy(confirmingDelete.mode, task.title)
 
@@ -255,27 +243,49 @@ export function TasksView() {
         </ul>
       </ScrollFade>
 
-      <form
-        className="task-form task-form--footer"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void runAction(async () => {
-            await addTask(newTitle)
-            setNewTitle('')
-          })
-        }}
-      >
-        <input
-          className="field-input"
-          value={newTitle}
-          placeholder="新しいタスク"
-          disabled={isBusy}
-          onChange={(event) => setNewTitle(event.target.value)}
-        />
-        <button className="btn btn--primary" type="submit" disabled={isBusy || newTitle.trim().length === 0}>
-          追加
-        </button>
-      </form>
+      <div className="task-form-footer">
+        {addError !== null && (
+          <p className="form-error task-form-footer__error" id="task-add-error" role="alert">
+            {addError}
+          </p>
+        )}
+        <form
+          className="task-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void (async () => {
+              setIsBusy(true)
+              setAddError(null)
+              setListError(null)
+              try {
+                await addTask(newTitle)
+                setNewTitle('')
+                await reload()
+              } catch (actionError: unknown) {
+                setAddError(formatTauriError(actionError))
+              } finally {
+                setIsBusy(false)
+              }
+            })()
+          }}
+        >
+          <input
+            className="field-input"
+            value={newTitle}
+            placeholder="新しいタスク"
+            disabled={isBusy}
+            aria-invalid={addError !== null}
+            aria-describedby={addError !== null ? 'task-add-error' : undefined}
+            onChange={(event) => {
+              setNewTitle(event.target.value)
+              setAddError(null)
+            }}
+          />
+          <button className="btn btn--primary" type="submit" disabled={isBusy || newTitle.trim().length === 0}>
+            追加
+          </button>
+        </form>
+      </div>
     </section>
   )
 }

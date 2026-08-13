@@ -4,8 +4,6 @@ import { SettingsView } from './views/SettingsView'
 import { StatsView } from './views/StatsView'
 import { TasksView } from './views/TasksView'
 
-const MANAGE_TITLE = 'やる気起こrunner — 管理'
-
 function renderTab(tab: ManageTab) {
   switch (tab) {
     case 'tasks':
@@ -22,11 +20,6 @@ export function ManageApp() {
 
   return (
     <main className="app app--manage">
-      <header className="app__header app__header--manage">
-        <h1 className="app__title">{MANAGE_TITLE}</h1>
-        <p className="card__hint">タスクの追加・名称変更、統計の確認、提案の設定を行います。</p>
-      </header>
-
       <nav className="app-nav app-nav--manage" aria-label="管理メニュー">
         {MANAGE_TABS.map((tab) => (
           <button
