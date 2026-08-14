@@ -77,6 +77,15 @@ test('should host tray suggestions outside the React manage UI', async () => {
   assert.match(mainSource, /createRoot\(rootElement\)\.render/)
 })
 
+test('should keep recent completions collapsed below the primary stats panel', async () => {
+  const statsSource = await readProjectFile('src/views/StatsView.tsx')
+
+  assert.match(statsSource, /const \[isRecentOpen, setIsRecentOpen\] = useState\(false\)/)
+  assert.match(statsSource, /aria-expanded=\{isRecentOpen\}/)
+  assert.match(statsSource, /recent-completions--open/)
+  assert.match(statsSource, /recent-completions__scroll/)
+})
+
 test('should define the SQLite schema and initial task seed', async () => {
   const [schema, seed, sortOrderMigration, settingsMigration, deletedMigration, capabilities] = await Promise.all([
     readProjectFile('src-tauri/migrations/001_schema.sql'),

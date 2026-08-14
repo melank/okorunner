@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listRecentCompletions, TIME_BAND_LABELS, undoSuggestionCompletion, type RecentCompletion } from '../suggest'
 import { formatRate, loadTaskStats, type TaskStat } from '../stats'
-import { ScrollFade } from '../ScrollFade'
 import { formatTauriError } from '../tauriRuntime'
 import type { TimeBand } from '../timeBand'
 
@@ -24,6 +23,7 @@ function formatDoneAt(doneAt: string): string {
 export function StatsView() {
   const [stats, setStats] = useState<TaskStat[]>([])
   const [recentCompletions, setRecentCompletions] = useState<RecentCompletion[]>([])
+  const [isRecentOpen, setIsRecentOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -93,76 +93,118 @@ export function StatsView() {
   )
 
   return (
-    <section className="card card--fill" aria-label="統計">
-      <ScrollFade>
-        <div className="card__section">
-        <h2 className="card__heading">やる気が出た率</h2>
-        <p className="card__hint">時間帯ごとの Done 記録から集計しています。</p>
-      </div>
-
-      {error !== null && <p className="form-error">{error}</p>}
-      {message !== null && <p className="form-success">{message}</p>}
-
-      {!hasDoneStats ? (
-        <p className="card__message">まだ記録がありません</p>
-      ) : (
-        <div className="stats-table-wrap">
-          <table className="stats-table">
-            <thead>
-              <tr>
-                <th scope="col">タスク</th>
-                {TIME_BANDS.map((band) => (
-                  <th key={band} scope="col">{TIME_BAND_LABELS[band]}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {stats.map((task) => (
-                <tr key={task.taskId} className={task.active ? undefined : 'stats-table__row--inactive'}>
-                  <th scope="row">{task.title}</th>
-                  {TIME_BANDS.map((band) => {
-                    const bandStat = task.bands[band]
-                    const label = bandStat.done === 0
-                      ? '—'
-                      : `${formatRate(bandStat.rate)} (${bandStat.motivated}/${bandStat.done})`
-
-                    return <td key={band}>{label}</td>
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="stats-layout" aria-label="統計">
+      <section className="card stats-panel" aria-label="やる気が出た率">
+        <div className="stats-panel__header">
+          <span className="stats-panel__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 19V9M12 19V5M19 19v-7" />
+              <path d="M3 19h18" />
+            </svg>
+          </span>
+          <div className="card__section">
+            <h2 className="card__heading">やる気が出た率</h2>
+          </div>
         </div>
-      )}
+
+        <div className="stats-panel__body">
+          {error !== null && <p className="form-error stats-notice">{error}</p>}
+          {message !== null && <p className="form-success stats-notice">{message}</p>}
+
+          {!hasDoneStats ? (
+            <p className="card__message stats-panel__empty">まだ記録がありません</p>
+          ) : (
+            <div className="stats-table-wrap">
+              <table className="stats-table">
+                <thead>
+                  <tr>
+                    <th scope="col">タスク</th>
+                    {TIME_BANDS.map((band) => (
+                      <th key={band} scope="col">{TIME_BAND_LABELS[band]}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.map((task) => (
+                    <tr key={task.taskId} className={task.active ? undefined : 'stats-table__row--inactive'}>
+                      <th scope="row">{task.title}</th>
+                      {TIME_BANDS.map((band) => {
+                        const bandStat = task.bands[band]
+                        const label = bandStat.done === 0
+                          ? '—'
+                          : `${formatRate(bandStat.rate)} (${bandStat.motivated}/${bandStat.done})`
+
+                        return <td key={band}>{label}</td>
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       {recentCompletions.length > 0 && (
-        <div className="card__section recent-completions">
-          <h3 className="card__heading">最近の記録</h3>
-          <p className="card__hint">間違えて Done したときは、ここから取り消せます。</p>
-          <ul className="recent-completions__list">
-            {recentCompletions.map((completion) => (
-              <li key={completion.id} className="recent-completions__item">
-                <div className="recent-completions__main">
-                  <span className="recent-completions__title">{completion.title}</span>
-                  <span className="recent-completions__meta">
-                    {formatDoneAt(completion.doneAt)} ・ {TIME_BAND_LABELS[completion.timeBand]}
-                    ・ {completion.motivated ? 'やる気が出た Done' : 'Done'}
-                  </span>
-                </div>
-                <button
-                  className="recent-completions__undo"
-                  type="button"
-                  disabled={undoingId !== null}
-                  onClick={() => void undoCompletion(completion)}
-                >
-                  取り消す
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <section
+          className={
+            isRecentOpen
+              ? 'recent-completions recent-completions--open card'
+              : 'recent-completions card'
+          }
+          aria-label="最近の記録"
+        >
+          <button
+            className="recent-completions__summary"
+            type="button"
+            aria-expanded={isRecentOpen}
+            aria-controls="recent-completions-content"
+            onClick={() => setIsRecentOpen((open) => !open)}
+          >
+            <span className="recent-completions__summary-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 8v4l2.5 1.5" />
+                <circle cx="12" cy="12" r="8" />
+              </svg>
+            </span>
+            <span className="recent-completions__summary-copy">
+              <span className="recent-completions__summary-title">最近の記録</span>
+              <span className="recent-completions__count">{recentCompletions.length}件</span>
+            </span>
+            <svg className="recent-completions__chevron" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m6.5 8 3.5 3.5L13.5 8" />
+            </svg>
+          </button>
+
+          {isRecentOpen && (
+            <div className="recent-completions__content" id="recent-completions-content">
+              <div className="recent-completions__scroll">
+                <ul className="recent-completions__list">
+                  {recentCompletions.map((completion) => (
+                    <li key={completion.id} className="recent-completions__item">
+                      <div className="recent-completions__main">
+                        <span className="recent-completions__title">{completion.title}</span>
+                        <span className="recent-completions__meta">
+                          {formatDoneAt(completion.doneAt)} ・ {TIME_BAND_LABELS[completion.timeBand]}
+                          ・ {completion.motivated ? 'やる気が出た Done' : 'Done'}
+                        </span>
+                      </div>
+                      <button
+                        className="recent-completions__undo"
+                        type="button"
+                        disabled={undoingId !== null}
+                        onClick={() => void undoCompletion(completion)}
+                      >
+                        取り消す
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </section>
       )}
-      </ScrollFade>
-    </section>
+    </div>
   )
 }
