@@ -56,9 +56,9 @@ cd okorunner-*   # 例: okorunner-0.1.0
 
 1. 前提ツールを確認する（**自動インストールはしない**）
 2. `npm install` で依存関係を入れる
-3. `npx tauri build --bundles app` で `やる気起こrunner.app` をビルドする
+3. `npx tauri build --bundles app` で `okorunner.app` をビルドする
 4. アドホック署名する
-5. `/Applications/やる気起こrunner.app` へコピーする（上書き時は確認する）
+5. `/Applications/okorunner.app` へコピーする（上書き時は確認する）
 6. 初回起動の案内を表示する（macOS にブロックされた場合）
 
 ## 手動ビルド（スクリプトを使わない場合）
@@ -83,7 +83,7 @@ APP="$(find src-tauri/target -path '*/release/bundle/macos/*.app' -maxdepth 6 -p
 # APP="$(find "$CARGO_TARGET_DIR" -path '*/release/bundle/macos/*.app' -maxdepth 6 -print -quit)"
 codesign --force --deep -s - "$APP"
 codesign --verify --deep --strict "$APP"
-cp -R "$APP" "/Applications/やる気起こrunner.app"
+cp -R "$APP" "/Applications/okorunner.app"
 ```
 
 ## 初回起動（macOS にブロックされた場合）
@@ -91,14 +91,14 @@ cp -R "$APP" "/Applications/やる気起こrunner.app"
 macOS がアプリをブロックした場合、「開発元を確認できない」と表示されることがあります。
 
 1. Finder で **アプリケーション** を開く
-2. **やる気起こrunner** を Control-クリック（右クリック）→ **開く**
+2. **okorunner** を Control-クリック（右クリック）→ **開く**
 3. ダイアログで **開く** を確認する
 
 または **システム設定 → プライバシーとセキュリティ** からブロックされたアプリを許可します。
 
 ## インストール後
 
-1. やる気起こrunner を起動する（メニューバー / トレイアイコン）
+1. okorunner を起動する（メニューバー / トレイアイコン）
 2. トレイをクリックして提案メニューが出ることを確認する
 3. 必要なら「設定を開く」からタスクを編集する
 
@@ -112,6 +112,8 @@ macOS がアプリをブロックした場合、「開発元を確認できな�
 | ビルド失敗 | macOS と CLT が入っていることを確認し、ログ先頭のエラーから直して再実行する |
 | アプリが開かない / macOS にブロックされる | Control-クリック → 開く、または「プライバシーとセキュリティ」 |
 | `/Applications` への書き込み権限がない | 管理者権限を確認する。または任意のフォルダへ `.app` を手動コピーする |
+| 起動するがメニューバーにアイコンが出ない | アプリを一度終了し再起動する。macOS 26 以降は **システム設定 → コントロールセンター → メニューバーに表示**（または同等のメニューバー項目）で「okorunner」を許可する |
+| Dock に常駐してしまう | `/Applications` のアプリを終了してから入れ直す。メニューバー常駐アプリとして `LSUIElement` 付きでビルドされている必要がある |
 
 ## 関連
 

@@ -1,7 +1,7 @@
 import type { Task } from './db'
 import { getDatabase } from './database'
 import { taskDeletionMode, shouldPurgeLogicallyDeletedTask, type TaskDeletionMode } from './taskDeletion'
-import { swapTaskOrder } from './taskOrder'
+import { DUPLICATE_VISIBLE_TASK_TITLE_MESSAGE, hasDuplicateVisibleTaskTitle } from './taskTitle'
 
 type InsertResult = {
   lastInsertId: number
@@ -9,6 +9,20 @@ type InsertResult = {
 
 const TASK_SELECT = 'SELECT id, title, active, sort_order, deleted FROM tasks'
 const VISIBLE_TASKS_WHERE = 'WHERE deleted = 0'
+
+async function ensureUniqueVisibleTitle(
+  title: string,
+  excludeTaskId?: number,
+): Promise<void> {
+  const database = await getDatabase()
+  const tasks = await database.select<Array<{ id: number; title: string }>>(
+    'SELECT id, title FROM tasks WHERE deleted = 0',
+  )
+
+  if (hasDuplicateVisibleTaskTitle(tasks, title, excludeTaskId)) {
+    throw new Error(DUPLICATE_VISIBLE_TASK_TITLE_MESSAGE)
+  }
+}
 
 export async function listAllTasks(): Promise<Task[]> {
   const database = await getDatabase()
@@ -36,6 +50,8 @@ export async function addTask(title: string): Promise<Task> {
   if (trimmed.length === 0) {
     throw new Error('タスク名を入力してください')
   }
+
+  await ensureUniqueVisibleTitle(trimmed)
 
   const database = await getDatabase()
   const rows = await database.select<Array<{ max_order: number | null }>>(
@@ -89,27 +105,13 @@ export async function updateTaskTitle(taskId: number, title: string): Promise<vo
     throw new Error('タスク名を入力してください')
   }
 
+  await ensureUniqueVisibleTitle(trimmed, taskId)
+
   const database = await getDatabase()
   await database.execute(
     'UPDATE tasks SET title = $1 WHERE id = $2 AND deleted = 0',
     [trimmed, taskId],
   )
-}
-
-export async function moveTask(taskId: number, direction: 'up' | 'down'): Promise<void> {
-  const tasks = await listVisibleTasks()
-  const reordered = swapTaskOrder(tasks, taskId, direction)
-  if (reordered === null) {
-    return
-  }
-
-  const database = await getDatabase()
-  for (const task of reordered) {
-    await database.execute(
-      'UPDATE tasks SET sort_order = $1 WHERE id = $2',
-      [task.sort_order, task.id],
-    )
-  }
 }
 
 export async function countTaskDoneExecutions(taskId: number): Promise<number> {

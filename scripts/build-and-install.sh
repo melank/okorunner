@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_NAME="やる気起こrunner"
+APP_NAME="okorunner"
 INSTALL_PATH="/Applications/${APP_NAME}.app"
 BUILD_FROM_SOURCE_DOC="docs/build-from-source.md"
 
@@ -25,7 +25,7 @@ ${hint}
 }
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  die "やる気起こrunner は macOS 上でのみビルドできます。"
+  die "okorunner は macOS 上でのみビルドできます。"
 fi
 
 if ! xcode-select -p >/dev/null 2>&1; then
@@ -58,15 +58,22 @@ if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
   )
 fi
 
-bundle_dir=""
+# Prefer the newest .app so a stale src-tauri/target bundle is not chosen when
+# CARGO_TARGET_DIR (or another out-of-tree target) produced the latest build.
+app_path=""
+app_mtime=0
 for candidate in "${bundle_candidates[@]}"; do
-  if [[ -d "${candidate}" ]]; then
-    bundle_dir="${candidate}"
-    break
-  fi
+  [[ -d "${candidate}" ]] || continue
+  while IFS= read -r -d '' path; do
+    mtime="$(stat -f '%m' "${path}" 2>/dev/null || echo 0)"
+    if [[ -z "${app_path}" || "${mtime}" -gt "${app_mtime}" ]]; then
+      app_path="${path}"
+      app_mtime="${mtime}"
+    fi
+  done < <(find "${candidate}" -maxdepth 1 -name '*.app' -print0 2>/dev/null)
 done
 
-if [[ -z "${bundle_dir}" ]]; then
+if [[ -z "${app_path}" ]]; then
   if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
     die "ビルド済み .app が見つかりません（src-tauri/target/**/release/bundle/macos または \$CARGO_TARGET_DIR/**/release/bundle/macos、CARGO_TARGET_DIR=${CARGO_TARGET_DIR}）"
   else
@@ -74,9 +81,7 @@ if [[ -z "${bundle_dir}" ]]; then
   fi
 fi
 
-app_path="$(find "${bundle_dir}" -maxdepth 1 -name '*.app' -print -quit)"
-[[ -n "${app_path}" ]] || die "${bundle_dir} に .app がありません"
-
+echo "==> 見つかったバンドル: ${app_path}"
 echo "==> アドホック署名: ${app_path}"
 codesign --force --deep -s - "${app_path}"
 codesign --verify --deep --strict "${app_path}"
@@ -100,7 +105,7 @@ if [[ -e "${INSTALL_PATH}" ]]; then
       ;;
   esac
   if pgrep -f "${INSTALL_PATH}" >/dev/null 2>&1; then
-    die "やる気起こrunner が起動中です。終了してから再実行してください。
+    die "okorunner が起動中です。終了してから再実行してください。
 ビルド済みアプリ: ${app_path}"
   fi
   rm -rf "${INSTALL_PATH}"

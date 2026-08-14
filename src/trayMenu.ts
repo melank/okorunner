@@ -1,6 +1,5 @@
-import { PhysicalPosition } from '@tauri-apps/api/dpi'
+import { invoke } from '@tauri-apps/api/core'
 import { Menu, NativeIcon } from '@tauri-apps/api/menu'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { TrayIcon } from '@tauri-apps/api/tray'
 import {
   completeSuggestion,
@@ -37,25 +36,13 @@ export function rememberTrayMenuAnchor(rect: TrayRect): void {
   lastTrayRect = rect
 }
 
-async function popupMenuAtTray(menu: Menu): Promise<void> {
-  // Native menus always dismiss on click; reopen after dismissal settles.
+async function popupMenuAtTray(): Promise<void> {
+  // Native menus always dismiss on click; reopen the status-item menu after
+  // dismissal settles. Menu.popup() from the hidden Accessory host is unreliable.
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 50)
   })
-
-  if (lastTrayRect === undefined) {
-    await menu.popup()
-    return
-  }
-
-  const window = getCurrentWindow()
-  const windowPosition = await window.outerPosition()
-  const x = Math.round(lastTrayRect.position.x - windowPosition.x)
-  const y = Math.round(
-    lastTrayRect.position.y + lastTrayRect.size.height - windowPosition.y + 4,
-  )
-
-  await menu.popup(new PhysicalPosition(x, y), window)
+  await invoke('show_tray_menu')
 }
 
 async function refreshBoundTrayMenu(options?: { reopen?: boolean }): Promise<void> {
@@ -63,11 +50,11 @@ async function refreshBoundTrayMenu(options?: { reopen?: boolean }): Promise<voi
     return
   }
 
-  const menu = await createTrayMenu()
+  const menu = await prepareTrayMenu()
   await trayRef.setMenu(menu)
 
   if (options?.reopen === true) {
-    await popupMenuAtTray(menu)
+    await popupMenuAtTray()
   }
 }
 
@@ -150,6 +137,13 @@ async function requestAnotherSuggestion(suggestion: Suggestion): Promise<void> {
 }
 
 async function suggestionItems(suggestion: Suggestion) {
+  let timeBandIcon: Awaited<ReturnType<typeof loadTimeBandIcon>> | undefined
+  try {
+    timeBandIcon = await loadTimeBandIcon(suggestion.timeBand)
+  } catch (iconError: unknown) {
+    console.error('時間帯アイコンの読み込みに失敗しました', iconError)
+  }
+
   return [
     {
       id: 'suggestion-line',
@@ -158,7 +152,7 @@ async function suggestionItems(suggestion: Suggestion) {
         TIME_BAND_LABELS[suggestion.timeBand],
         suggestion.title,
       ),
-      icon: await loadTimeBandIcon(suggestion.timeBand),
+      ...(timeBandIcon !== undefined ? { icon: timeBandIcon } : {}),
       action: () => {
         void refreshBoundTrayMenu({ reopen: true })
       },
@@ -263,7 +257,13 @@ function footerItems() {
   ]
 }
 
-export async function prepareTrayMenu(): Promise<Menu> {
+export async function prepareTrayMenu(options?: {
+  deferSuggestionLoad?: boolean
+}): Promise<Menu> {
+  if (options?.deferSuggestionLoad === true) {
+    return createTrayMenu()
+  }
+
   if (loadPromise !== null) {
     await loadPromise
   } else if (view.kind === 'loading') {
@@ -301,6 +301,9 @@ async function createTrayMenu(): Promise<Menu> {
   })
 }
 
-export async function refreshTrayMenu(tray: TrayIcon): Promise<void> {
-  await tray.setMenu(await prepareTrayMenu())
+export async function refreshTrayMenu(
+  tray: TrayIcon,
+  options?: { deferSuggestionLoad?: boolean },
+): Promise<void> {
+  await tray.setMenu(await prepareTrayMenu(options))
 }

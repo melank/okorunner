@@ -6,6 +6,40 @@ import { initializeAppShell } from './appShell'
 import { ManageApp } from './ManageApp'
 import './styles.css'
 
+function ManageHost() {
+  const [shouldRender, setShouldRender] = useState(false)
+
+  useEffect(() => {
+    const window = getCurrentWindow()
+    let cancelled = false
+
+    void window.isVisible().then((visible) => {
+      if (!cancelled && visible) {
+        setShouldRender(true)
+      }
+    })
+
+    const unlistenFocus = window.onFocusChanged(({ payload: focused }) => {
+      if (focused) {
+        setShouldRender(true)
+      }
+    })
+
+    return () => {
+      cancelled = true
+      void unlistenFocus.then((unlisten) => {
+        unlisten()
+      })
+    }
+  }, [])
+
+  if (!shouldRender) {
+    return null
+  }
+
+  return <ManageApp />
+}
+
 function Root() {
   const [windowLabel, setWindowLabel] = useState(() => getCurrentWindow().label)
 
@@ -18,7 +52,7 @@ function Root() {
     return null
   }
 
-  return <ManageApp />
+  return <ManageHost />
 }
 
 const rootElement = document.getElementById('root')

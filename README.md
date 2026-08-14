@@ -19,9 +19,27 @@ cd okorunner
 ./scripts/build-and-install.sh
 ```
 
-`/Applications/やる気起こrunner.app` が入ります。初回起動で macOS にブロックされた場合は、Finder でアプリを Control-クリック →「開く」を選んでください。
+`/Applications/okorunner.app` が入ります。初回起動で macOS にブロックされた場合は、Finder でアプリを Control-クリック →「開く」を選んでください。
 
 前提条件・手動ビルド・トラブルシューティングは [docs/build-from-source.md](docs/build-from-source.md) を参照してください。
+
+## データ（SQLite）
+
+初回起動時に、アプリが SQLite データベースを自動作成します。手作業でのスキーマ作成は不要です。
+
+デフォルトの保存場所（macOS）:
+
+```text
+~/Library/Application Support/com.melank.okorunner/okorunner.db
+```
+
+Dropbox や iCloud など別の場所に置きたい場合は、アプリの **設定** タブ → **データベース** から次のいずれかを選べます。
+
+- **コピーして切替**: 今の DB を選んだ場所へコピーして使う
+- **既存を開く**: すでにある `.db` を指定して使う
+- **標準に戻す**: デフォルトの場所に戻す
+
+変更はアプリ再起動後に反映されます。パス設定自体は同ディレクトリの `config.json` に保存されます。
 
 ## 技術スタック
 

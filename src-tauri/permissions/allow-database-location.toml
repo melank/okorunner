@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-database-location"
+description = "Allows reading and updating the SQLite database file location."
+commands.allow = [
+  "get_database_location",
+  "set_database_path_copy",
+  "set_database_path_open",
+  "reset_database_location"
+]
